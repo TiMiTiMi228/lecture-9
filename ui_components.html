@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Интерактивный конспект: компоненты интерфейса — мобильное меню-бургер, модальное окно, слайдер, вкладки и требования доступности.">
+<title>UI-компоненты · Интерактивный конспект</title>
+<style>
+:root{
+  --ink:#070b16;--ink2:#0b1122;--surface:#101a31;--surface2:#16223d;
+  --line:#26375c;--line2:#33487a;
+  --cyan:#00e5ff;--blue:#4d7cff;--magenta:#ff2d95;--lime:#a3ff12;
+  --amber:#ffb020;--red:#ff4757;--green:#2ee59d;
+  --text:#eef3ff;--muted:#9aa7c7;--dim:#6c7a9e;
+  --grad:linear-gradient(120deg,var(--cyan),var(--blue) 38%,var(--magenta) 72%,var(--amber));
+  --r-lg:20px;--r-md:14px;--r-sm:9px;
+  --shadow:0 16px 50px rgba(0,0,0,.45);
+  --nav-h:68px;
+  --mono:"JetBrains Mono","Fira Code",Consolas,monospace;
+  --sans:Inter,"Segoe UI",system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:calc(var(--nav-h) + 16px)}
+body{
+  font-family:var(--sans);background:var(--ink);color:var(--text);
+  line-height:1.6;overflow-x:hidden;-webkit-font-smoothing:antialiased;
+}
+body.modal-open{overflow:hidden}
+::selection{background:var(--magenta);color:#fff}
+::-webkit-scrollbar{width:11px}
+::-webkit-scrollbar-track{background:var(--ink2)}
+::-webkit-scrollbar-thumb{background:linear-gradient(var(--blue),var(--magenta));border-radius:99px;border:3px solid var(--ink2)}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+code,pre{font-family:var(--mono)}
+
+/* фон */
+.bg{position:fixed;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
+.bg::before{
+  content:"";position:absolute;inset:0;
+  background:
+    radial-gradient(60% 50% at 12% 8%,rgba(0,229,255,.14),transparent 60%),
+    radial-gradient(50% 45% at 88% 18%,rgba(255,45,149,.12),transparent 60%),
+    radial-gradient(55% 55% at 50% 92%,rgba(163,255,18,.09),transparent 62%),
+    linear-gradient(180deg,var(--ink),var(--ink2) 55%,var(--ink));
+}
+.grain{position:fixed;inset:0;z-index:-1;opacity:.05;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.9'/%3E%3C/svg%3E")}
+
+/* навигация */
+.nav{
+  position:fixed;top:0;left:0;right:0;height:var(--nav-h);z-index:100;
+  display:flex;align-items:center;gap:18px;padding:0 clamp(14px,4vw,40px);
+  background:rgba(7,11,22,.78);backdrop-filter:blur(18px);
+  border-bottom:1px solid rgba(51,72,122,.55);
+}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;flex:0 0 auto}
+.brand-mark{
+  width:38px;height:38px;border-radius:11px;background:var(--grad);
+  display:grid;place-items:center;font-weight:900;color:#06101c;
+  box-shadow:0 0 24px rgba(0,229,255,.35);
+}
+.brand-text{display:flex;flex-direction:column;line-height:1.1}
+.brand-text b{font-size:.92rem;letter-spacing:.04em}
+.brand-text span{font-size:.7rem;color:var(--muted)}
+.nav-links{display:flex;gap:3px;margin-left:auto;align-items:center;flex-wrap:wrap}
+.nav-links a{
+  text-decoration:none;font-size:.82rem;color:var(--muted);
+  padding:8px 11px;border-radius:99px;transition:.2s;white-space:nowrap;
+  border:1px solid transparent;
+}
+.nav-links a:hover{color:var(--text);background:rgba(77,124,255,.14)}
+.nav-links a.active{color:#06101c;background:var(--grad);font-weight:700}
+.progress-line{position:absolute;left:0;bottom:-1px;height:2px;width:0;background:var(--grad);box-shadow:0 0 10px var(--cyan)}
+.menu-btn{
+  display:none;margin-left:auto;background:rgba(22,34,61,.9);
+  border:1px solid var(--line2);border-radius:11px;width:42px;height:42px;
+}
+.menu-btn span,.menu-btn span::before,.menu-btn span::after{
+  display:block;width:20px;height:2px;background:var(--text);margin:0 auto;
+  position:relative;transition:.25s;
+}
+.menu-btn span::before,.menu-btn span::after{content:"";position:absolute;left:0}
+.menu-btn span::before{top:-6px}
+.menu-btn span::after{top:6px}
+.menu-btn[aria-expanded="true"] span{background:transparent}
+.menu-btn[aria-expanded="true"] span::before{transform:translateY(6px) rotate(45deg)}
+.menu-btn[aria-expanded="true"] span::after{transform:translateY(-6px) rotate(-45deg)}
+
+main{padding-top:var(--nav-h)}
+.wrap{width:min(1160px,calc(100% - 32px));margin:0 auto}
+section{padding:clamp(56px,8vw,96px) 0;position:relative}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);
+  font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--cyan);margin-bottom:14px;
+}
+.eyebrow::before{content:"";width:24px;height:2px;background:var(--grad);border-radius:2px}
+h1,h2,h3,h4{line-height:1.15;letter-spacing:-.02em}
+h1{font-size:clamp(2.2rem,5.6vw,4.2rem);font-weight:900}
+h2{font-size:clamp(1.7rem,3.6vw,2.5rem);font-weight:850;margin-bottom:12px}
+h3{font-size:1.15rem;font-weight:750}
+h4{font-size:.98rem;font-weight:750}
+.lead{font-size:clamp(1rem,1.5vw,1.14rem);color:var(--muted);max-width:760px}
+.grad-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.section-head{margin-bottom:34px}
+
+/* кнопки */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:12px 20px;border-radius:12px;border:1px solid transparent;
+  font-weight:750;text-decoration:none;font-size:.9rem;
+  transition:transform .16s,box-shadow .16s,background .16s,border-color .16s;
+}
+.btn:hover{transform:translateY(-2px)}
+.btn:active{transform:translateY(0)}
+.btn-primary{background:var(--grad);color:#06101c;box-shadow:0 8px 28px rgba(0,229,255,.22)}
+.btn-ghost{background:rgba(22,34,61,.7);border-color:var(--line2);color:var(--text)}
+.btn-ghost:hover{border-color:var(--cyan)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn-sm{padding:8px 14px;font-size:.8rem;border-radius:10px}
+
+/* карточки и сетки */
+.card{
+  background:linear-gradient(160deg,rgba(22,34,61,.78),rgba(13,20,38,.86));
+  border:1px solid var(--line);border-radius:var(--r-lg);padding:22px;
+  box-shadow:0 10px 36px rgba(0,0,0,.22);
+}
+.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+
+/* бейджи */
+.badge{
+  display:inline-flex;align-items:center;gap:5px;padding:4px 10px;
+  border-radius:99px;font-size:.7rem;font-weight:750;letter-spacing:.03em;
+  border:1px solid;white-space:nowrap;color:var(--cyan);
+  border-color:rgba(0,229,255,.4);background:rgba(0,229,255,.09);
+}
+
+/* таблицы */
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:var(--r-md);background:rgba(7,11,22,.35)}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:rgba(22,34,61,.7);font-weight:750;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:rgba(77,124,255,.07)}
+td code, .hint code, li code{background:rgba(7,11,22,.7);padding:2px 7px;border-radius:6px;font-size:.82rem;border:1px solid var(--line2);color:#cfe0ff}
+
+/* код */
+pre.code{
+  background:#060a14;border:1px solid var(--line);border-radius:var(--r-md);
+  padding:16px;font-size:.78rem;line-height:1.75;color:#cfe0ff;
+  overflow:auto;max-height:420px;white-space:pre-wrap;word-break:break-word;
+}
+.code-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:rgba(22,34,61,.8);border:1px solid var(--line);border-bottom:none;
+  border-radius:var(--r-md) var(--r-md) 0 0;padding:9px 14px;
+}
+.code-head span{font-family:var(--mono);font-size:.72rem;color:var(--dim)}
+.copy-btn{
+  background:rgba(0,229,255,.1);border:1px solid rgba(0,229,255,.35);
+  color:var(--cyan);border-radius:7px;padding:5px 10px;font-size:.72rem;
+  font-weight:700;transition:.2s;
+}
+.copy-btn:hover{background:rgba(0,229,255,.2)}
+.code-head + pre.code{border-radius:0 0 var(--r-md) var(--r-md)}
+
+/* hero */
+.hero{padding-top:clamp(30px,6vw,60px)}
+.hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
+.hero h1{margin-bottom:20px}
+.hero .lead{margin-bottom:26px}
+.hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:30px}
+.hero-stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:rgba(16,26,49,.72);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 16px;min-width:118px}
+.stat b{display:block;font-size:1.4rem;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat span{font-size:.76rem;color:var(--muted)}
+
+/* демо-блоки */
+.demo-box{
+  background:rgba(7,11,22,.55);border:1px dashed var(--line2);
+  border-radius:var(--r-md);padding:20px;margin-top:12px;
+}
+
+/* демо бургер-меню */
+.demo-header{
+  position:relative;display:flex;align-items:center;justify-content:space-between;
+  padding:12px 18px;background:var(--surface2);border:1px solid var(--line2);
+  border-radius:var(--r-sm);overflow:hidden;
+}
+.demo-logo{font-weight:800;font-size:.95rem;color:var(--cyan);text-decoration:none}
+.menu-toggle{
+  background:rgba(0,229,255,.1);border:1px solid rgba(0,229,255,.35);
+  border-radius:9px;width:40px;height:40px;display:grid;place-items:center;
+}
+.menu-toggle__icon,.menu-toggle__icon::before,.menu-toggle__icon::after{
+  display:block;width:18px;height:2px;background:var(--text);position:relative;transition:.25s;
+}
+.menu-toggle__icon::before,.menu-toggle__icon::after{content:"";position:absolute;left:0}
+.menu-toggle__icon::before{top:-6px}
+.menu-toggle__icon::after{top:6px}
+.menu-toggle[aria-expanded="true"] .menu-toggle__icon{background:transparent}
+.menu-toggle[aria-expanded="true"] .menu-toggle__icon::before{transform:translateY(6px) rotate(45deg)}
+.menu-toggle[aria-expanded="true"] .menu-toggle__icon::after{transform:translateY(-6px) rotate(-45deg)}
+.demo-nav{
+  display:none;flex-direction:column;gap:6px;margin-top:10px;
+  padding:12px;background:var(--ink2);border:1px solid var(--line2);border-radius:var(--r-sm);
+}
+.demo-nav.is-open{display:flex}
+.demo-nav a{
+  text-decoration:none;padding:8px 12px;border-radius:8px;color:var(--muted);
+  font-size:.88rem;transition:.15s;
+}
+.demo-nav a:hover{background:rgba(77,124,255,.16);color:var(--text)}
+
+/* демо слайдер */
+.slider{position:relative;overflow:hidden;border-radius:var(--r-md);border:1px solid var(--line2)}
+.slider__track{display:flex;transition:transform .4s ease}
+.slider__slide{
+  flex:0 0 100%;min-height:190px;padding:32px 24px;
+  display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;
+}
+.slider__slide:nth-child(1){background:linear-gradient(135deg,rgba(0,229,255,.18),rgba(77,124,255,.18))}
+.slider__slide:nth-child(2){background:linear-gradient(135deg,rgba(255,45,149,.18),rgba(77,124,255,.18))}
+.slider__slide:nth-child(3){background:linear-gradient(135deg,rgba(163,255,18,.15),rgba(0,229,255,.18))}
+.slider__controls{display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:12px}
+.slider__dots{display:flex;gap:8px;justify-content:center}
+.slider__dot{
+  width:11px;height:11px;border-radius:50%;border:1px solid var(--line2);
+  background:var(--surface2);padding:0;transition:.2s;
+}
+.slider__dot.active{background:var(--cyan);border-color:var(--cyan);transform:scale(1.2)}
+
+/* демо табы */
+.tablist{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:14px}
+.tab-btn{
+  padding:8px 16px;border-radius:9px;border:1px solid var(--line2);
+  background:rgba(22,34,61,.7);color:var(--muted);font-size:.86rem;font-weight:700;transition:.2s;
+}
+.tab-btn:hover{color:var(--text);border-color:var(--cyan)}
+.tab-btn[aria-selected="true"]{
+  background:var(--grad);color:#06101c;border-color:transparent;
+}
+.tab-panel{font-size:.9rem;color:var(--muted);line-height:1.65}
+
+/* модальное окно */
+.modal{
+  position:fixed;inset:0;z-index:300;display:none;
+  align-items:center;justify-content:center;padding:16px;
+}
+.modal.is-open{display:flex}
+.modal__backdrop{position:absolute;inset:0;background:rgba(5,8,16,.76);backdrop-filter:blur(6px)}
+.modal__dialog{
+  position:relative;z-index:1;width:min(480px,100%);
+  background:var(--surface);border:1px solid var(--line2);
+  border-radius:var(--r-lg);padding:26px;box-shadow:var(--shadow);
+}
+.modal__close{
+  position:absolute;top:14px;right:14px;width:36px;height:36px;
+  border-radius:9px;border:1px solid var(--line2);background:var(--surface2);
+  color:var(--text);font-size:1.2rem;display:grid;place-items:center;
+}
+.modal__close:hover{border-color:var(--magenta);color:var(--magenta)}
+
+/* чек-лист */
+.checklist{display:flex;flex-direction:column;gap:10px}
+.check{
+  display:flex;gap:11px;align-items:flex-start;background:rgba(7,11,22,.42);
+  border:1px solid var(--line);border-radius:var(--r-sm);padding:12px;transition:.18s;
+}
+.check:hover{border-color:var(--line2)}
+.check input{margin-top:3px;accent-color:var(--lime);width:17px;height:17px;flex:0 0 auto}
+.check label{font-size:.86rem;cursor:pointer;line-height:1.45}
+.check.done{border-color:rgba(46,229,157,.4);background:rgba(46,229,157,.06)}
+.check.done label{color:var(--muted);text-decoration:line-through}
+.plan-bar{height:12px;border-radius:99px;background:rgba(7,11,22,.7);border:1px solid var(--line);overflow:hidden;margin-top:10px}
+.plan-bar i{display:block;height:100%;background:var(--grad);width:0;transition:width .5s}
+
+/* подвал */
+footer{border-top:1px solid var(--line);padding:36px 0 50px;background:rgba(7,11,22,.6)}
+.footer-grid{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center}
+.footer-grid p{color:var(--muted);font-size:.84rem}
+
+.mt-12{margin-top:12px}
+.mt-16{margin-top:16px}
+.mt-24{margin-top:24px}
+.hint{font-size:.84rem;color:var(--muted);margin-top:8px}
+.list-clean{padding-left:18px;color:var(--muted);font-size:.9rem;display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.toast{
+  position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);z-index:200;
+  background:rgba(16,26,49,.96);border:1px solid var(--cyan);border-radius:11px;
+  padding:11px 18px;font-size:.85rem;font-weight:650;
+  box-shadow:0 10px 36px rgba(0,0,0,.5);
+  opacity:0;visibility:hidden;transition:.25s;max-width:90vw;
+}
+.toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px;border-radius:6px}
+
+@media(max-width:980px){
+  .hero-grid,.grid-2,.grid-3{grid-template-columns:1fr}
+  .nav-links{
+    position:fixed;top:var(--nav-h);left:0;right:0;
+    flex-direction:column;align-items:stretch;gap:5px;
+    background:rgba(7,11,22,.97);backdrop-filter:blur(20px);
+    padding:14px;border-bottom:1px solid var(--line2);
+    transform:translateY(-130%);transition:transform .3s ease;
+  }
+  .nav-links.open{transform:translateY(0)}
+  .nav-links a{padding:12px 15px;border-radius:11px}
+  .menu-btn{display:grid;place-items:center}
+  .brand-text span{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.001ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.001ms !important;
+    scroll-behavior:auto !important;
+  }
+}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="nav">
+  <a class="brand" href="#hero" aria-label="В начало конспекта">
+    <span class="brand-mark">UI</span>
+    <span class="brand-text"><b>UI COMPONENTS</b><span>Интерактивный конспект</span></span>
+  </a>
+  <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="navLinks" aria-label="Открыть меню"><span></span></button>
+  <nav class="nav-links" id="navLinks" aria-label="Разделы конспекта">
+    <a href="#intro">О компонентах</a>
+    <a href="#burger">Меню-бургер</a>
+    <a href="#modal">Модальное окно</a>
+    <a href="#slider">Слайдер</a>
+    <a href="#tabs">Вкладки</a>
+    <a href="#a11y">Доступность</a>
+    <a href="#checklist">Чек-лист</a>
+  </nav>
+  <div class="progress-line" id="progressLine"></div>
+</header>
+
+<main>
+<!-- HERO -->
+<section class="hero" id="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="eyebrow">06.11.2026 · Компоненты интерфейса</span>
+      <h1>Меню, модалки, <span class="grad-text">слайдер</span> и <span class="grad-text">вкладки</span></h1>
+      <p class="lead">Компонент — самостоятельный, переиспользуемый кусочек интерфейса со своей разметкой, стилями и логикой. Разбираем 4 базовых компонента с живыми демо и требованиями доступности.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#burger">К компонентам <span aria-hidden="true">→</span></a>
+        <a class="btn btn-ghost" href="#a11y">Требования a11y</a>
+      </div>
+      <div class="hero-stats">
+        <div class="stat"><b>4</b><span>компонента</span></div>
+        <div class="stat"><b>ARIA</b><span>доступность</span></div>
+        <div class="stat"><b>Tab/Enter</b><span>с клавиатуры</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="code-head"><span>pattern.js</span><button class="copy-btn" type="button" data-copy="#heroCode">Скопировать</button></div>
+      <pre class="code" id="heroCode">// Классика интерактива в UI:
+// 1. найти элементы
+// 2. снять состояние со всех
+// 3. поставить на выбранный
+
+const component = {
+  markup: "HTML + ARIA-атрибуты",
+  styles: "CSS (изоляция и состояния)",
+  logic:  "JS (клики + клавиатура)"
+};</pre>
+    </div>
+  </div>
+</section>
+
+<!-- INTRO -->
+<section id="intro">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">01 · Основы</span>
+      <h2>Почему компоненты — это важно</h2>
+      <p class="lead">Примеры компонентов: кнопка, карточка товара, меню, модалка, слайдер, вкладки, аккордеон, форма, тост-уведомление, пагинация.</p>
+    </div>
+    <div class="grid-3">
+      <div class="card">
+        <span class="badge">01</span>
+        <h3 class="mt-12">Переиспользование</h3>
+        <p class="hint">Один и тот же слайдер можно использовать на пяти разных страницах без дублирования кода.</p>
+      </div>
+      <div class="card">
+        <span class="badge">02</span>
+        <h3 class="mt-12">Изоляция</h3>
+        <p class="hint">Правки в меню не ломают форму и соседние блоки интерфейса.</p>
+      </div>
+      <div class="card">
+        <span class="badge">03</span>
+        <h3 class="mt-12">Понятность</h3>
+        <p class="hint">Всей команде ясно, где лежит разметка, стили и логика каждого элемента.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- БУРГЕР-МЕНЮ -->
+<section id="burger">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">02 · Компонент 1</span>
+      <h2>Мобильное меню-бургер</h2>
+      <p class="lead">Крестик и положение панели зависят от <code>aria-expanded</code> — того же атрибута, который нужен скринридеру.</p>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Интерактивное демо</h3>
+        <p class="hint">Нажмите кнопку-бургер — меню раскроется, а иконка превратится в крестик.</p>
+        <div class="demo-box">
+          <div class="demo-header">
+            <a href="#burger" class="demo-logo">Будажапов Тимур</a>
+            <button class="menu-toggle" id="demoBurgerBtn" type="button" aria-expanded="false" aria-controls="demoSiteNav" aria-label="Открыть меню">
+              <span class="menu-toggle__icon"></span>
+            </button>
+          </div>
+          <nav id="demoSiteNav" class="demo-nav" aria-label="Демо навигация">
+            <a href="#burger">Обо мне</a>
+            <a href="#burger">Навыки</a>
+            <a href="#burger">Проекты</a>
+            <a href="#burger">Контакты</a>
+          </nav>
+        </div>
+        <ul class="list-clean">
+          <li><code>aria-expanded</code> — открыто ли меню (скринридер озвучит состояние).</li>
+          <li><code>aria-controls="site-nav"</code> — каким элементом управляет кнопка.</li>
+          <li><code>aria-label</code> — подпись для кнопки-иконки.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Исходный код</h3>
+        <div class="code-head mt-12"><span>burger.html</span><button class="copy-btn" type="button" data-copy="#burgerHtml">Скопировать</button></div>
+        <pre class="code" id="burgerHtml">&lt;header class="site-header"&gt;
+  &lt;a href="/" class="logo"&gt;Будажапов Тимур&lt;/a&gt;
+  &lt;button class="menu-toggle"
+          aria-expanded="false"
+          aria-controls="site-nav"
+          aria-label="Открыть меню"&gt;
+    &lt;span class="menu-toggle__icon"&gt;&lt;/span&gt;
+  &lt;/button&gt;
+  &lt;nav id="site-nav" class="site-nav"&gt;
+    &lt;a href="#about"&gt;Обо мне&lt;/a&gt;
+    &lt;a href="#skills"&gt;Навыки&lt;/a&gt;
+    &lt;a href="#projects"&gt;Проекты&lt;/a&gt;
+    &lt;a href="#contacts"&gt;Контакты&lt;/a&gt;
+  &lt;/nav&gt;
+&lt;/header&gt;</pre>
+        <div class="code-head mt-16"><span>burger.js</span><button class="copy-btn" type="button" data-copy="#burgerJs">Скопировать</button></div>
+        <pre class="code" id="burgerJs">const menuToggle = document.querySelector('.menu-toggle');
+const siteNav = document.querySelector('.site-nav');
+
+menuToggle.addEventListener('click', () => {
+  const isOpen = siteNav.classList.toggle('is-open');
+  menuToggle.setAttribute('aria-expanded', isOpen);
+  menuToggle.setAttribute('aria-label', isOpen ? 'Закрыть меню' : 'Открыть меню');
+});
+
+siteNav.querySelectorAll('a').forEach(link => {
+  link.addEventListener('click', () => {
+    siteNav.classList.remove('is-open');
+    menuToggle.setAttribute('aria-expanded', 'false');
+  });
+});</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- МОДАЛЬНОЕ ОКНО -->
+<section id="modal">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">03 · Компонент 2</span>
+      <h2>Модальное окно</h2>
+      <p class="lead">Всплывающий слой, который блокирует остальную страницу, пока не закрыт. Примеры: «Записаться», «Войти», подтверждение удаления.</p>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Интерактивное демо</h3>
+        <p class="hint">Попробуйте закрыть окно кнопкой, клавишей <code>Escape</code> или кликом по фону.</p>
+        <div class="demo-box" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <button class="btn btn-primary" type="button" data-open-modal="#modal-contact">Открыть модальное окно</button>
+          <button class="btn btn-ghost" type="button" data-open-modal="#modal-confirm">Подтверждение удаления</button>
+        </div>
+        <ul class="list-clean mt-16">
+          <li><code>role="dialog"</code> + <code>aria-modal="true"</code> — скринридер понимает, что это модалка.</li>
+          <li><code>aria-labelledby="modal-title"</code> — озвучивает заголовок окна.</li>
+          <li>У кнопки закрытия есть <code>aria-label</code>.</li>
+          <li>Фокус переносится в окно и возвращается назад при закрытии.</li>
+          <li>Прокрутка фона блокируется, пока окно открыто.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Универсальный вызов</h3>
+        <div class="code-head mt-12"><span>modal-trigger.html</span><button class="copy-btn" type="button" data-copy="#modalCode">Скопировать</button></div>
+        <pre class="code" id="modalCode">&lt;!-- Одна функция обслуживает любое число модалок --&gt;
+&lt;button data-open-modal="#modal-contact"&gt;
+  Записаться
+&lt;/button&gt;
+
+&lt;div class="modal" id="modal-contact"
+     role="dialog" aria-modal="true"
+     aria-labelledby="modal-title"&gt;
+  &lt;div class="modal__backdrop"&gt;&lt;/div&gt;
+  &lt;div class="modal__dialog"&gt;
+    &lt;button class="modal__close"
+            aria-label="Закрыть окно"&gt;×&lt;/button&gt;
+    &lt;h3 id="modal-title"&gt;Связаться&lt;/h3&gt;
+  &lt;/div&gt;
+&lt;/div&gt;</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- СЛАЙДЕР -->
+<section id="slider">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">04 · Компонент 3</span>
+      <h2>Слайдер</h2>
+      <p class="lead">Лента <code>.slider__track</code> — ряд слайдов. <code>translateX(-100%)</code> сдвигает её на ширину одного слайда, <code>-200%</code> — на два, а <code>overflow: hidden</code> прячет остальные.</p>
+    </div>
+    <div class="card">
+      <div class="slider" aria-label="Демонстрационный слайдер">
+        <div class="slider__track" id="sliderTrack">
+          <div class="slider__slide">
+            <span class="badge">Слайд 1</span>
+            <h3 class="mt-12">transform: translateX(0%)</h3>
+            <p class="hint">Первый слайд в области видимости.</p>
+          </div>
+          <div class="slider__slide">
+            <span class="badge">Слайд 2</span>
+            <h3 class="mt-12">transform: translateX(-100%)</h3>
+            <p class="hint">Лента сдвинута ровно на один слайд влево.</p>
+          </div>
+          <div class="slider__slide">
+            <span class="badge">Слайд 3</span>
+            <h3 class="mt-12">transform: translateX(-200%)</h3>
+            <p class="hint">Кнопки и точки имеют понятные <code>aria-label</code>.</p>
+          </div>
+        </div>
+      </div>
+      <div class="slider__controls">
+        <button class="btn btn-ghost btn-sm" id="sliderPrev" type="button" aria-label="Предыдущий слайд">← Назад</button>
+        <div class="slider__dots" id="sliderDots" role="group" aria-label="Выбор слайда"></div>
+        <button class="btn btn-ghost btn-sm" id="sliderNext" type="button" aria-label="Следующий слайд">Вперёд →</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ВКЛАДКИ (ТАБЫ) -->
+<section id="tabs">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">05 · Компонент 4</span>
+      <h2>Вкладки (табы)</h2>
+      <p class="lead">Часто нужны для «Описание / Характеристики / Отзывы». Логика: активный таб ↔ активная панель.</p>
+    </div>
+    <div class="card">
+      <div class="tablist" role="tablist" aria-label="Информация о компоненте">
+        <button class="tab-btn" role="tab" type="button" id="tab-desc" aria-selected="true" aria-controls="panel-desc">Описание</button>
+        <button class="tab-btn" role="tab" type="button" id="tab-specs" aria-selected="false" aria-controls="panel-specs" tabindex="-1">Характеристики</button>
+        <button class="tab-btn" role="tab" type="button" id="tab-reviews" aria-selected="false" aria-controls="panel-reviews" tabindex="-1">Отзывы</button>
+      </div>
+      <div class="tab-panel" role="tabpanel" id="panel-desc" aria-labelledby="tab-desc">
+        Заметьте, как повторяется один и тот же паттерн: <strong>найти элементы → снять состояние со всех → поставить на выбранный</strong>. Это классика интерактива в веб-разработке.
+      </div>
+      <div class="tab-panel" role="tabpanel" id="panel-specs" aria-labelledby="tab-specs" hidden>
+        Поддерживается переключение кликом и стрелками <code>←</code> / <code>→</code> с клавиатуры, используется <code>role="tablist"</code>, <code>role="tab"</code>, <code>role="tabpanel"</code> и <code>aria-selected</code>.
+      </div>
+      <div class="tab-panel" role="tabpanel" id="panel-reviews" aria-labelledby="tab-reviews" hidden>
+        Удобная навигация без мыши: попробуйте перейти на вкладки клавишей <code>Tab</code> и переключать их стрелками!
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ДОСТУПНОСТЬ -->
+<section id="a11y">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">06 · Доступность</span>
+      <h2>Доступность компонентов — не опция, а требование</h2>
+      <p class="lead">Обязательный минимум атрибутов и поведения для каждого из четырёх компонентов.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Компонент</th><th>Что обязательно</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><b>Меню</b></td><td><code>aria-expanded</code>, <code>aria-controls</code>, <code>aria-label</code> у бургера</td></tr>
+          <tr><td><b>Модалка</b></td><td><code>role="dialog"</code>, <code>aria-modal</code>, закрытие по <code>Escape</code>, управление фокусом</td></tr>
+          <tr><td><b>Слайдер</b></td><td><code>aria-label</code> у кнопок, подписи у точек</td></tr>
+          <tr><td><b>Табы</b></td><td><code>role="tablist/tab/tabpanel"</code>, <code>aria-selected</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card mt-24">
+      <h3>Общие принципы</h3>
+      <ul class="list-clean">
+        <li>Любая кнопка-иконка → обязательный <code>aria-label</code>.</li>
+        <li>Любой переключатель состояния → соответствующий <code>aria-*</code> атрибут.</li>
+        <li>Всё, что открывается мышью, должно открываться и закрываться с клавиатуры.</li>
+        <li>Проверяйте: уберите мышь и пройдите компонент только на <code>Tab</code> и <code>Enter</code>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ЧЕК-ЛИСТ -->
+<section id="checklist">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">07 · Чек-лист</span>
+      <h2>Проверьте свои компоненты</h2>
+      <p class="lead">Отмечайте пункты — прогресс сохраняется в браузере.</p>
+    </div>
+    <div class="card">
+      <div class="checklist" id="checklistBox"></div>
+      <div class="plan-bar mt-16"><i id="checklistBar"></i></div>
+      <p class="hint mt-12">Пройдено <span id="checklistDone">0</span> из <span id="checklistTotal">0</span> · <span id="checklistPct">0%</span></p>
+      <button class="btn btn-ghost btn-sm mt-12" id="checklistReset" type="button">Сбросить</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap footer-grid">
+    <div>
+      <p><b style="color:var(--text)">Компоненты интерфейса · Интерактивный конспект</b></p>
+      <p style="margin-top:6px">Мобильное меню-бургер, модальные окна, слайдер, вкладки и доступность.</p>
+    </div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap">
+      <a href="#hero" style="color:var(--muted);text-decoration:none;font-size:.84rem">В начало</a>
+      <a href="#burger" style="color:var(--muted);text-decoration:none;font-size:.84rem">Меню</a>
+      <a href="#modal" style="color:var(--muted);text-decoration:none;font-size:.84rem">Модалка</a>
+      <a href="#slider" style="color:var(--muted);text-decoration:none;font-size:.84rem">Слайдер</a>
+    </div>
+  </div>
+</footer>
+
+<!-- МОДАЛКИ -->
+<div class="modal" id="modal-contact" role="dialog" aria-modal="true" aria-labelledby="modal-contact-title">
+  <div class="modal__backdrop" data-close-modal></div>
+  <div class="modal__dialog">
+    <button class="modal__close" type="button" aria-label="Закрыть окно" data-close-modal>×</button>
+    <span class="badge">role="dialog"</span>
+    <h3 id="modal-contact-title" class="mt-12">Записаться</h3>
+    <p class="hint">Прокрутка фона заблокирована. Нажмите <code>Escape</code> или кликните по затемнённому фону, чтобы закрыть окно и вернуть фокус на кнопку.</p>
+    <div class="mt-16" style="display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn btn-ghost btn-sm" type="button" data-close-modal>Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal-confirm" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title">
+  <div class="modal__backdrop" data-close-modal></div>
+  <div class="modal__dialog">
+    <button class="modal__close" type="button" aria-label="Закрыть окно" data-close-modal>×</button>
+    <span class="badge" style="color:var(--magenta);border-color:rgba(255,45,149,.4);background:rgba(255,45,149,.1)">aria-modal="true"</span>
+    <h3 id="modal-confirm-title" class="mt-12">Подтверждение удаления</h3>
+    <p class="hint">Одна и та же JS-функция обслуживает любое количество модальных окон благодаря атрибуту <code>data-open-modal</code>.</p>
+    <div class="mt-16" style="display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn btn-ghost btn-sm" type="button" data-close-modal>Отмена</button>
+      <button class="btn btn-primary btn-sm" type="button" data-close-modal>Подтвердить</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+  /* Toast */
+  const toastEl = $("#toast");
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2000);
+  }
+
+  /* Основная навигация и прогресс-бар */
+  const menuBtn = $("#menuBtn");
+  const navLinks = $("#navLinks");
+  const progressLine = $("#progressLine");
+  const closeMainMenu = () => {
+    navLinks.classList.remove("open");
+    menuBtn.setAttribute("aria-expanded", "false");
+    menuBtn.setAttribute("aria-label", "Открыть меню");
+  };
+  menuBtn.addEventListener("click", () => {
+    const open = navLinks.classList.toggle("open");
+    menuBtn.setAttribute("aria-expanded", String(open));
+    menuBtn.setAttribute("aria-label", open ? "Закрыть меню" : "Открыть меню");
+  });
+  $$(".nav-links a").forEach(a => a.addEventListener("click", closeMainMenu));
+
+  const sections = $$("main section[id]");
+  const navMap = {};
+  $$(".nav-links a").forEach(a => navMap[a.getAttribute("href").slice(1)] = a);
+  window.addEventListener("scroll", () => {
+    const y = window.scrollY;
+    const h = document.documentElement.scrollHeight - window.innerHeight;
+    progressLine.style.width = (h > 0 ? (y / h) * 100 : 0) + "%";
+    let current = "";
+    sections.forEach(s => { if (y >= s.offsetTop - 140) current = s.id; });
+    Object.keys(navMap).forEach(id => navMap[id].classList.toggle("active", id === current));
+  }, { passive: true });
+
+  /* Копирование кода */
+  $$("[data-copy]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = $(btn.getAttribute("data-copy"));
+      if (!target) return;
+      navigator.clipboard?.writeText(target.textContent)
+        .then(() => showToast("Скопировано"))
+        .catch(() => showToast("Не удалось скопировать"));
+    });
+  });
+
+  /* Демо 1: Бургер-меню */
+  const demoBurgerBtn = $("#demoBurgerBtn");
+  const demoSiteNav = $("#demoSiteNav");
+  demoBurgerBtn.addEventListener("click", () => {
+    const isOpen = demoSiteNav.classList.toggle("is-open");
+    demoBurgerBtn.setAttribute("aria-expanded", String(isOpen));
+    demoBurgerBtn.setAttribute("aria-label", isOpen ? "Закрыть меню" : "Открыть меню");
+  });
+  $$("#demoSiteNav a").forEach(link => {
+    link.addEventListener("click", () => {
+      demoSiteNav.classList.remove("is-open");
+      demoBurgerBtn.setAttribute("aria-expanded", "false");
+      demoBurgerBtn.setAttribute("aria-label", "Открыть меню");
+    });
+  });
+
+  /* Демо 2: Модальные окна */
+  let activeModal = null;
+  let lastFocused = null;
+  function openModal(modal) {
+    if (!modal) return;
+    lastFocused = document.activeElement;
+    activeModal = modal;
+    modal.classList.add("is-open");
+    document.body.classList.add("modal-open");
+    const closeBtn = $(".modal__close", modal);
+    if (closeBtn) closeBtn.focus();
+  }
+  function closeModal() {
+    if (!activeModal) return;
+    activeModal.classList.remove("is-open");
+    document.body.classList.remove("modal-open");
+    activeModal = null;
+    if (lastFocused) lastFocused.focus();
+  }
+  $$("[data-open-modal]").forEach(btn => {
+    btn.addEventListener("click", () => openModal($(btn.getAttribute("data-open-modal"))));
+  });
+  $$("[data-close-modal]").forEach(el => el.addEventListener("click", closeModal));
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      if (activeModal) closeModal();
+      closeMainMenu();
+    }
+  });
+
+  /* Демо 3: Слайдер */
+  const track = $("#sliderTrack");
+  const slides = $$(".slider__slide", track);
+  const dotsBox = $("#sliderDots");
+  let slideIdx = 0;
+  slides.forEach((_, i) => {
+    const dot = document.createElement("button");
+    dot.type = "button";
+    dot.className = "slider__dot" + (i === 0 ? " active" : "");
+    dot.setAttribute("aria-label", `Перейти к слайду ${i + 1}`);
+    dot.addEventListener("click", () => goSlide(i));
+    dotsBox.appendChild(dot);
+  });
+  const dots = $$(".slider__dot", dotsBox);
+  function goSlide(i) {
+    slideIdx = (i + slides.length) % slides.length;
+    track.style.transform = `translateX(-${slideIdx * 100}%)`;
+    dots.forEach((d, idx) => d.classList.toggle("active", idx === slideIdx));
+  }
+  $("#sliderPrev").addEventListener("click", () => goSlide(slideIdx - 1));
+  $("#sliderNext").addEventListener("click", () => goSlide(slideIdx + 1));
+
+  /* Демо 4: Табы */
+  const tabBtns = $$('[role="tab"]');
+  const tabPanels = $$('[role="tabpanel"]');
+  function activateTab(tab) {
+    tabBtns.forEach(b => {
+      const sel = b === tab;
+      b.setAttribute("aria-selected", String(sel));
+      b.tabIndex = sel ? 0 : -1;
+    });
+    tabPanels.forEach(p => {
+      p.hidden = p.id !== tab.getAttribute("aria-controls");
+    });
+  }
+  tabBtns.forEach((btn, i) => {
+    btn.addEventListener("click", () => activateTab(btn));
+    btn.addEventListener("keydown", e => {
+      if (e.key === "ArrowRight") { e.preventDefault(); const n = tabBtns[(i + 1) % tabBtns.length]; n.focus(); activateTab(n); }
+      if (e.key === "ArrowLeft")  { e.preventDefault(); const p = tabBtns[(i - 1 + tabBtns.length) % tabBtns.length]; p.focus(); activateTab(p); }
+    });
+  });
+
+  /* Чек-лист */
+  const items = [
+    "У кнопки бургер-меню есть aria-expanded, aria-controls и aria-label",
+    "При клике по ссылке внутри мобильного меню оно закрывается",
+    "Модальное окно имеет role=dialog, aria-modal=true и aria-labelledby",
+    "Модалка закрывается по Escape и клику по фону",
+    "Фокус переносится в модальное окно и возвращается после закрытия",
+    "Прокрутка фона блокируется, пока модалка открыта",
+    "У кнопок и точек слайдера есть понятные aria-label",
+    "Вкладки используют role=tablist, role=tab, role=tabpanel и aria-selected",
+    "Все компоненты пройдены с клавиатуры (Tab, Enter, Escape, стрелки)"
+  ];
+  const box = $("#checklistBox"), bar = $("#checklistBar"), doneEl = $("#checklistDone"), totalEl = $("#checklistTotal"), pctEl = $("#checklistPct");
+  const key = "ui-components-checklist-v1";
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch {}
+  const save = () => { try { localStorage.setItem(key, JSON.stringify(saved)); } catch {} };
+  function update() {
+    const done = Object.values(saved).filter(Boolean).length;
+    const pct = items.length ? Math.round((done / items.length) * 100) : 0;
+    bar.style.width = pct + "%";
+    doneEl.textContent = done;
+    totalEl.textContent = items.length;
+    pctEl.textContent = pct + "%";
+  }
+  items.forEach((text, i) => {
+    const id = "chk-" + i;
+    const wrap = document.createElement("div");
+    wrap.className = "check" + (saved[id] ? " done" : "");
+    wrap.innerHTML = `<input type="checkbox" id="${id}" ${saved[id] ? "checked" : ""}><label for="${id}">${text}</label>`;
+    wrap.querySelector("input").addEventListener("change", e => {
+      saved[id] = e.target.checked;
+      wrap.classList.toggle("done", e.target.checked);
+      save(); update();
+    });
+    box.appendChild(wrap);
+  });
+  $("#checklistReset").addEventListener("click", () => {
+    saved = {}; save();
+    $$(".check", box).forEach(el => { el.classList.remove("done"); el.querySelector("input").checked = false; });
+    update(); showToast("Прогресс сброшен");
+  });
+  update();
+})();
+</script>
+</body>
+</html>
